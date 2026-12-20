@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1526" />
+  <title>Алхимия Колб — Water Sort</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Official Yandex Games SDK v2 relative path (resolves on .ru, .com, .tr, etc.; loads synchronously before main module) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="./src/vendor/vk-bridge.min.js"></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <canvas id="game-canvas" aria-label="Water Sort game board"></canvas>
+
+    <!-- Top HUD -->
+    <header class="top-bar" aria-label="Game status">
+      <div class="level-cluster">
+        <button class="icon-btn" id="btn-menu" type="button" aria-label="Menu" title="Меню"></button>
+        <div class="level-pill" id="level-pill">
+          <span class="level-label" id="level-label">Уровень</span>
+          <span class="level-num" id="level-num">1</span>
+          <span class="layers-badge hidden" id="layers-badge">5 сл.</span>
+          <span class="hard-badge hidden" id="hard-badge">Секрет ?</span>
+        </div>
+        <div class="moves-pill" id="moves-pill">
+          <span class="moves-label" id="moves-label">Ходы</span>
+          <span class="moves-num" id="moves-num">0</span>
+        </div>
+      </div>
+
+      <div class="utility-cluster">
+        <button class="icon-btn" id="btn-leaderboard" type="button" aria-label="Leaderboard" title="Топ лидеров"></button>
+        <button class="icon-btn" id="btn-symbols" type="button" aria-label="Color symbols" title="Метки"></button>
+        <button class="icon-btn" id="btn-music" type="button" aria-label="Toggle music" title="Музыка"></button>
+        <button class="icon-btn" id="btn-sound" type="button" aria-label="Toggle sound" title="Звук"></button>
+        <button class="icon-btn text-pill-btn" id="btn-lang" type="button" aria-label="Language">RU</button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Overlay Stage -->
+    <main class="stage-wrap" id="stage-wrap">
+      <div class="hint-strip" id="hint-strip" role="status" aria-live="polite"></div>
+
+      <div class="deadlock-banner hidden" id="deadlock-banner" role="alert">
+        <div class="deadlock-icon" id="deadlock-icon"></div>
+        <div class="deadlock-text">
+          <strong id="deadlock-title">Тупик</strong>
+          <span id="deadlock-desc">Отмените ход, добавьте пустую колбу или начните заново</span>
+        </div>
+      </div>
+
+      <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    </main>
+
+    <!-- Bottom Action Dock -->
+    <footer class="action-dock" aria-label="Game actions">
+      <button class="action-btn" id="btn-undo" type="button">
+        <span class="btn-badge" id="badge-undo">3</span>
+        <span class="btn-icon" id="icon-undo"></span>
+        <span class="btn-label" id="label-undo">Отмена</span>
+      </button>
+
+      <button class="action-btn" id="btn-extra" type="button">
+        <span class="btn-badge badge-ad" id="badge-extra">AD</span>
+        <span class="btn-icon" id="icon-extra"></span>
+        <span class="btn-label" id="label-extra">+Колба</span>
+      </button>
+
+      <button class="action-btn" id="btn-restart" type="button">
+        <span class="btn-icon" id="icon-restart"></span>
+        <span class="btn-label" id="label-restart">Заново</span>
+      </button>
+
+      <button class="action-btn" id="btn-skip" type="button">
+        <span class="btn-badge badge-ad" id="badge-skip">AD</span>
+        <span class="btn-icon" id="icon-skip"></span>
+        <span class="btn-label" id="label-skip">Пропуск</span>
+      </button>
+    </footer>
+
+    <!-- Main Game Menu Modal -->
+    <div class="modal-backdrop hidden" id="menu-modal" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div class="modal-card menu-card">
+        <div class="menu-emblem" id="menu-emblem"></div>
+        <h1 class="modal-title menu-title" id="menu-title">Алхимия Колб</h1>
+        <div class="menu-stars-bar" id="menu-stars-bar">
+          <span class="star-icon-gold">★</span>
+          <strong id="menu-stars-val">0</strong>
+          <span class="menu-stars-max">/ 300</span>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-btn menu-play-btn" id="btn-menu-play" type="button">Играть — Уровень 1</button>
+          <div class="modal-actions-row">
+            <button class="secondary-btn" id="btn-menu-map" type="button">Карта уровней</button>
+            <button class="secondary-btn" id="btn-menu-lb" type="button">Топ лидеров</button>
+          </div>
+        </div>
+        <div class="menu-music-bar" id="menu-music-bar">
+          <button class="icon-btn menu-music-toggle" id="btn-menu-music" type="button" aria-label="Music"></button>
+          <div class="menu-music-info">
+            <span class="menu-music-label" id="menu-music-label">Эмбиент</span>
+            <strong class="menu-music-track" id="menu-music-track">Утренняя мастерская</strong>
+          </div>
+          <button class="icon-btn menu-music-next" id="btn-music-next" type="button" aria-label="Next Track" title="Сменить мелодию"></button>
+        </div>
+        <div class="menu-quick-toggles">
+          <button class="icon-btn" id="btn-menu-symbols" type="button" aria-label="Symbols"></button>
+          <button class="icon-btn" id="btn-menu-sound" type="button" aria-label="Sound"></button>
+          <button class="icon-btn text-pill-btn" id="btn-menu-lang" type="button" aria-label="Language">RU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Illustrated Alchemy Tower 100-Level World Map Modal -->
+    <div class="modal-backdrop hidden" id="map-modal" role="dialog" aria-modal="true" aria-labelledby="map-title">
+      <div class="modal-card map-card">
+        <div class="map-header">
+          <h2 class="modal-title map-title" id="map-title">Башня Алхимика</h2>
+          <div class="map-header-right">
+            <span class="map-stars-pill">★ <strong id="map-stars-val">0</strong> / 300</span>
+            <button class="secondary-btn map-close-btn" id="btn-map-close" type="button">Назад</button>
+          </div>
+        </div>
+        <div class="map-body">
+          <div class="tower-stage-wrap">
+            <div class="tower-canvas" id="tower-canvas">
+              <img class="tower-art-img" src="./assets/map_alchemy_tower.webp" alt="" draggable="false" />
+              <div class="tower-pins-layer" id="tower-pins-layer"></div>
+            </div>
+          </div>
+          <div class="tower-floor-panel">
+            <div class="tower-floor-banner" id="tower-floor-banner"></div>
+            <div class="map-scroll" id="map-scroll"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Modal (with 1-3 Stars!) -->
+    <div class="modal-backdrop hidden" id="win-modal" role="dialog" aria-modal="true" aria-labelledby="win-title">
+      <div class="modal-card win-card">
+        <div class="win-stars" id="win-stars" aria-label="Stars earned">
+          <span class="win-star" data-star="1">★</span>
+          <span class="win-star" data-star="2">★</span>
+          <span class="win-star" data-star="3">★</span>
+        </div>
+        <h2 class="modal-title" id="win-title">Уровень пройден!</h2>
+        <div class="win-stats">
+          <div class="stat-chip">
+            <span class="stat-label" id="win-moves-label">Ходов сделано</span>
+            <strong class="stat-value" id="win-moves-val">0</strong>
+            <span class="stat-par" id="win-par-hint">Цель на 3★: ≤ 12</span>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="primary-btn" id="btn-next-level" type="button">Следующий уровень</button>
+          <div class="modal-actions-row">
+            <button class="secondary-btn" id="btn-replay-level" type="button">Ещё раз</button>
+            <button class="secondary-btn" id="btn-win-leaderboard" type="button">Топ лидеров</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Players Leaderboard Modal -->
+    <div class="modal-backdrop hidden" id="leaderboard-modal" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+      <div class="modal-card lb-card">
+        <div class="win-emblem lb-emblem" id="lb-emblem"></div>
+        <h2 class="modal-title" id="lb-title">Топ лидеров</h2>
+        <p class="modal-subtitle" id="lb-subtitle">Пройдено уровней</p>
+        <div class="lb-list" id="lb-list" role="list"></div>
+        <p class="lb-note hidden" id="lb-note"></p>
+        <div class="modal-actions">
+          <button class="primary-btn" id="btn-lb-close" type="button">Закрыть</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Explicit Rewarded Undo Confirmation Modal (Yandex Moderation 4.5.1 compliant) -->
+    <div class="modal-backdrop hidden" id="reward-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+      <div class="modal-card ad-card">
+        <div class="ad-pill" id="confirm-pill">AD</div>
+        <h2 class="modal-title" id="confirm-title">Закончились отмены</h2>
+        <p class="modal-subtitle" id="confirm-desc">Посмотреть рекламу, чтобы получить +3 отмены хода и сразу отменить последний ход?</p>
+        <div class="modal-actions">
+          <button class="primary-btn" id="btn-confirm-watch" type="button">Смотреть рекламу</button>
+          <button class="secondary-btn" id="btn-confirm-cancel" type="button">Отмена</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
